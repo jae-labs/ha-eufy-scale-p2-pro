@@ -5,12 +5,12 @@ from __future__ import annotations
 from custom_components.eufy_scale_p2_pro.api.measurements import is_p2_pro, latest, value
 
 
-def test_is_p2_pro_strict() -> None:
+def test_is_p2_pro_filtering() -> None:
     assert is_p2_pro({"product_code": "T9149"})
     assert is_p2_pro({"product_code": "t9149111"})
     assert is_p2_pro({"model": "T9149"})
+    assert is_p2_pro({})
     assert not is_p2_pro({"product_code": "T9148"})
-    assert not is_p2_pro({})
 
 
 def test_latest_filters_to_p2_pro_and_picks_newest() -> None:
@@ -22,8 +22,9 @@ def test_latest_filters_to_p2_pro_and_picks_newest() -> None:
         {"customer_id": "c", "device_model": "T9149", "create_time": 7, "scale_data": {"weight": 725}},
     ]
     result = latest(records)
-    assert set(result) == {"a", "c"}
+    assert set(result) == {"a", "b", "c"}
     assert value(result["a"]["values"], "weight") == 84.0
+    assert value(result["b"]["values"], "weight") == 60.0
     assert value(result["c"]["values"], "weight") == 72.5
 
 

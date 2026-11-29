@@ -29,10 +29,19 @@ class ScaleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             update_interval=_POLL_INTERVAL,
         )
         self.client = client
+        self.last_raw_records: list[dict[str, Any]] = []
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         try:
-            return latest(await self.client.measurements())
+            records = await self.client.measurements()
+            self.last_raw_records = records
+            parsed = latest(records)
+            _LOGGER.debug(
+                "Fetched %d raw records, parsed %d profiles",
+                len(records),
+                len(parsed),
+            )
+            return parsed
         except AuthenticationError as err:
             raise ConfigEntryAuthFailed("EufyLife authentication failed") from err
         except CloudError as err:

@@ -26,7 +26,9 @@ FIELDS: dict[str, tuple[str, str | None, float]] = {
 
 def is_p2_pro(record: dict[str, Any]) -> bool:
     model = record.get("product_code") or record.get("model") or record.get("device_model")
-    return bool(model and str(model).upper().startswith(MODEL_P2_PRO))
+    if not model:
+        return True
+    return str(model).upper().startswith(MODEL_P2_PRO)
 
 
 def latest(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
