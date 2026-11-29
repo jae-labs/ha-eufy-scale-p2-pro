@@ -1,1 +1,31 @@
-{"config":{"step":{"user":{"title":"Eufy Smart Scale P2 Pro","data":{"email":"Email","password":"Password","country":"Account country code"}},"reauth_confirm":{"title":"Reauthenticate","data":{"password":"Password"}}},"error":{"invalid_auth":"Authentication failed","cannot_connect":"Cannot connect to EufyLife","invalid_country":"Enter a two-letter country code"},"abort":{"already_configured":"Account already configured","reauth_successful":"Authentication updated","wrong_account":"The account does not match"}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Eufy Smart Scale P2 Pro",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "country": "Account country code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Eufy Smart Scale P2 Pro",
+        "description": "Enter your updated EufyLife password for {email}.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid email or password.",
+      "cannot_connect": "Could not connect to EufyLife.",
+      "invalid_country": "Enter a two-letter country code."
+    },
+    "abort": {
+      "already_configured": "This EufyLife account is already configured.",
+      "reauth_successful": "Re-authentication was successful.",
+      "wrong_account": "The account does not match."
+    }
+  }
+}

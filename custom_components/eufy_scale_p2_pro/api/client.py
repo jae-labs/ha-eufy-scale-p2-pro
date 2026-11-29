@@ -1,10 +1,18 @@
-"""Read EufyLife measurements."""
+"""EufyLife cloud client with automatic session re-login."""
+
+from __future__ import annotations
+
 import time
+from typing import Any
+
 import aiohttp
 
-BASE = "https://api.eufylife.com"
+BASE_URL = "https://api.eufylife.com"
 CLIENT_ID = "eufy-app"
 CLIENT_SECRET = "8FHf22gaTKu7MZXqz5zytw"
+DEFAULT_TOKEN_TTL = 2592000
+REFRESH_BUFFER = 300
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 
 
 class CloudError(Exception):
@@ -16,53 +24,131 @@ class AuthenticationError(CloudError):
 
 
 class Client:
-    def __init__(self, session, email, password, country):
-        self.session, self.email, self.password = session, email, password
-        self.country = country.upper()
-        self.token = self.user_id = None
-        self.expires_at = 0
+    """EufyLife cloud API client."""
 
-    async def login(self):
-        headers = {"User-Agent": "EufyLife-Android-3.3.12", "Category": "Health", "Language": "en", "Timezone": "UTC", "Country": self.country}
-        payload = {"client_id": CLIENT_ID, "client_Secret": CLIENT_SECRET, "email": self.email, "password": self.password, "ab": self.country.lower(), "un_subscribe_flag": True}
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        email: str,
+        password: str,
+        country: str,
+    ) -> None:
+        self.session = session
+        self.email = email
+        self.password = password
+        self.country = country.upper()
+        self.token: str | None = None
+        self.user_id: str | None = None
+        self.expires_at: float = 0.0
+
+    def _clear_session(self) -> None:
+        self.token = None
+        self.expires_at = 0.0
+
+    def _compute_expiry(self, raw_expires: Any) -> float:
         try:
-            async with self.session.post(f"{BASE}/v1/user/v2/email/login/", headers=headers, json=payload, timeout=aiohttp.ClientTimeout(total=30)) as response:
+            expires = float(raw_expires) if raw_expires is not None else float(DEFAULT_TOKEN_TTL)
+        except (TypeError, ValueError):
+            expires = float(DEFAULT_TOKEN_TTL)
+        if expires > 1_000_000_000:
+            ttl = max(expires - time.time(), 0.0)
+        else:
+            ttl = max(expires, 0.0) if expires > 0 else float(DEFAULT_TOKEN_TTL)
+        return time.monotonic() + ttl
+
+    def _session_valid(self) -> bool:
+        return bool(self.token and self.user_id and time.monotonic() < self.expires_at - REFRESH_BUFFER)
+
+    async def login(self) -> None:
+        headers = {
+            "User-Agent": "EufyLife-Android-3.3.12",
+            "Category": "Health",
+            "Language": "en",
+            "Timezone": "UTC",
+            "Country": self.country,
+        }
+        payload = {
+            "client_id": CLIENT_ID,
+            "client_Secret": CLIENT_SECRET,
+            "email": self.email,
+            "password": self.password,
+            "ab": self.country.lower(),
+            "un_subscribe_flag": True,
+        }
+        try:
+            async with self.session.post(
+                f"{BASE_URL}/v1/user/v2/email/login/",
+                headers=headers,
+                json=payload,
+                timeout=REQUEST_TIMEOUT,
+            ) as response:
                 if response.status in (401, 403):
+                    self._clear_session()
                     raise AuthenticationError("Login rejected")
                 response.raise_for_status()
                 data = await response.json(content_type=None)
+        except AuthenticationError:
+            raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise CloudError("Login request failed") from err
+
         if not isinstance(data, dict):
             raise CloudError("Invalid login response")
         if data.get("res_code") != 1:
+            self._clear_session()
             raise AuthenticationError("Login rejected")
-        if not isinstance(data.get("access_token"), str) or not isinstance(data.get("user_id"), str):
-            raise CloudError("Incomplete login response")
-        self.token, self.user_id = data["access_token"], data["user_id"]
-        self.expires_at = time.time() + int(data.get("expires_in") or 2592000)
 
-    async def measurements(self):
-        if not self.token or time.time() >= self.expires_at - 300:
+        token = data.get("access_token")
+        user_id = data.get("user_id")
+        if not isinstance(token, str) or not isinstance(user_id, str):
+            raise CloudError("Incomplete login response")
+
+        self.token = token
+        self.user_id = user_id
+        self.expires_at = self._compute_expiry(data.get("expires_in"))
+
+    async def measurements(self) -> list[dict[str, Any]]:
+        if not self._session_valid():
             await self.login()
+
         for attempt in range(2):
-            headers = {"Uid": self.user_id, "Token": self.token, "User-Agent": "Eufylife-iOS-3.3.7-281", "Accept": "*/*"}
+            headers = {
+                "Uid": self.user_id or "",
+                "Token": self.token or "",
+                "User-Agent": "Eufylife-iOS-3.3.7-281",
+                "Accept": "*/*",
+            }
             try:
-                async with self.session.get(f"{BASE}/v1/device/data", headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                async with self.session.get(
+                    f"{BASE_URL}/v1/device/data",
+                    headers=headers,
+                    timeout=REQUEST_TIMEOUT,
+                ) as response:
                     if response.status in (401, 403):
-                        if not attempt:
+                        self._clear_session()
+                        if attempt == 0:
                             await self.login()
                             continue
                         raise AuthenticationError("Session rejected")
                     response.raise_for_status()
                     data = await response.json(content_type=None)
+            except AuthenticationError:
+                raise
             except (aiohttp.ClientError, TimeoutError, ValueError) as err:
                 raise CloudError("Measurement request failed") from err
+
             if isinstance(data, dict):
                 if data.get("res_code") not in (None, 1):
+                    self._clear_session()
+                    if attempt == 0:
+                        await self.login()
+                        continue
                     raise CloudError("Measurement request rejected")
                 data = data.get("data")
+
             if not isinstance(data, list):
                 raise CloudError("Invalid measurement response")
+
             return [record for record in data if isinstance(record, dict)]
+
         raise AuthenticationError("Session rejected")

@@ -1,33 +1,93 @@
-# Eufy Smart Scale P2 Pro
+<p align="center">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/jae-labs/ha-eufy-scale-p2-pro" alt="License"></a>
+<a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/issues"><img src="https://img.shields.io/github/issues/jae-labs/ha-eufy-scale-p2-pro" alt="GitHub issues"></a>
+<a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/stargazers"><img src="https://img.shields.io/github/stars/jae-labs/ha-eufy-scale-p2-pro" alt="GitHub stars"></a>
+<a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/network"><img src="https://img.shields.io/github/forks/jae-labs/ha-eufy-scale-p2-pro" alt="GitHub forks"></a>
+<a href="https://www.home-assistant.io"><img src="https://img.shields.io/badge/Home%20Assistant-custom%20integration-41bdf5?logo=homeassistant&logoColor=white" alt="Home Assistant"></a>
+<a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-custom-41bdf5?logo=homeassistantcommunitystore&logoColor=white" alt="HACS"></a>
+<a href="https://buymeacoffee.com/luiz1361"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-donate-orange.svg?logo=buymeacoffee" alt="Buy Me A Coffee"></a>
+</p>
 
-Standalone Home Assistant custom integration for Eufy Smart Scale P2 Pro (`T9149`). Reads EufyLife cloud measurements for each account profile. No scale controls.
+Standalone Home Assistant custom integration dedicated exclusively to the **eufy Smart Scale P2 Pro (`T9149`)**.
+
+Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic session re-login.
 
 ## Stack
 
-- Python 3.12+ and Home Assistant 2025.1+
-- `aiohttp` (bundled with Home Assistant)
+- Python 3.12+ (Home Assistant `2025.1.0+`)
+- `aiohttp` (bundled with Home Assistant, zero extra pip requirements)
+- EufyLife Cloud HTTPS API (`api.eufylife.com`)
 - Pytest and Ruff
 
-## Sensors
+## Entities
 
-Weight, body fat, body fat mass, muscle mass, skeletal muscle mass, bone mass, body water, subcutaneous fat, visceral fat, BMI, basal metabolic rate, body age, protein and heart rate. Available fields depend on the measurement. Each sensor reports its measurement time.
+| Platform | Entities |
+| --- | --- |
+| `sensor` | Weight, Body fat, Body fat mass, Muscle mass, Skeletal muscle mass, Bone mass, Body water, Subcutaneous fat, Visceral fat, BMI, Basal metabolic rate, Body age, Protein, Heart rate (per account profile, with `measurement_time` attribute) |
 
 ## Quick Start
 
-1. Add `https://github.com/jae-labs/ha-eufy-scale-p2-pro` as a custom integration repository in HACS.
+### Home Assistant (HACS / Marketplace)
+
+1. Add `https://github.com/jae-labs/ha-eufy-scale-p2-pro` as a custom **Integration** repository in HACS / Marketplace.
 2. Install **Eufy Smart Scale P2 Pro** and restart Home Assistant.
-3. In **Settings → Devices & Services → Add Integration**, select **Eufy Smart Scale P2 Pro** and enter your EufyLife email, password and account country.
+3. Go to **Settings → Devices & Services → Add Integration → Eufy Smart Scale P2 Pro** and sign in with your EufyLife account and country code.
 
-The integration polls every 15 minutes and automatically signs in again when its session expires. Home Assistant requests reauthentication if credentials are rejected. EufyLife cloud access and a synced measurement are required. The existing Bluetooth integration can remain installed.
+### Local Development
 
-## Development
+Requires Python `>=3.12` and `uv`.
 
-```bash
-uv run --with pytest --with aiohttp pytest -v
-uv run --with ruff ruff check .
-python3 -m compileall -q custom_components
+1. Run the test suite.
+
+   ```bash
+   uv run --with pytest --with aiohttp pytest -v
+   ```
+
+2. Run the linter.
+
+   ```bash
+   uv run --with ruff ruff check .
+   ```
+
+Common commands:
+
+| Command | Purpose |
+| --- | --- |
+| `uv run --with pytest --with aiohttp pytest -v` | Run unit tests |
+| `uv run --with ruff ruff check .` | Run Ruff lint checks |
+| `python3 -m py_compile custom_components/eufy_scale_p2_pro/*.py custom_components/eufy_scale_p2_pro/api/*.py` | Verify syntax |
+
+## Project Structure
+
+```text
+custom_components/eufy_scale_p2_pro/
+  __init__.py                  integration setup and unload
+  const.py                     domain and T9149 model constant
+  config_flow.py               credentials and reauth flow
+  coordinator.py               15m EufyLife cloud polling
+  sensor.py                    per-profile body composition sensors
+  api/client.py                EufyLife login, automatic re-login, and measurement fetch
+  api/measurements.py          T9149 filtering and sensor value mapping
+  manifest.json                Home Assistant integration manifest
+  strings.json                 UI strings
+  translations/en.json         English translations
+tests/                         unit tests for auth/re-login and measurement parsing
+hacs.json                      HACS metadata
+pyproject.toml                 pytest and ruff configuration
 ```
 
-## Limitations
+## Contributing
 
-The EufyLife cloud protocol is undocumented. Model identification and individual metric values require validation against the P2 Pro. Profile sensors appear once measurements are available. Credentials are stored in the Home Assistant config entry.
+See [CONTRIBUTING.md](https://github.com/jae-labs/ha-eufy-scale-p2-pro?tab=contributing-ov-file).
+
+## Agent Notes
+
+See [AGENTS.md](AGENTS.md).
+
+## License
+
+See [LICENSE](LICENSE).
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=jae-labs/ha-eufy-scale-p2-pro&type=date&legend=top-left)](https://www.star-history.com/#jae-labs/ha-eufy-scale-p2-pro&type=date&legend=top-left)
