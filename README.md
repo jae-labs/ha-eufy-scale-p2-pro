@@ -1,5 +1,7 @@
 <p align="center">
 <a href="LICENSE"><img src="https://img.shields.io/github/license/jae-labs/ha-eufy-scale-p2-pro" alt="License"></a>
+<a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/releases"><img src="https://img.shields.io/github/v/release/jae-labs/ha-eufy-scale-p2-pro" alt="Release"></a>
+<a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jae-labs/ha-eufy-scale-p2-pro/ci.yml?branch=main&label=CI" alt="CI"></a>
 <a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/issues"><img src="https://img.shields.io/github/issues/jae-labs/ha-eufy-scale-p2-pro" alt="GitHub issues"></a>
 <a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/stargazers"><img src="https://img.shields.io/github/stars/jae-labs/ha-eufy-scale-p2-pro" alt="GitHub stars"></a>
 <a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/network"><img src="https://img.shields.io/github/forks/jae-labs/ha-eufy-scale-p2-pro" alt="GitHub forks"></a>
@@ -66,7 +68,8 @@ custom_components/eufy_scale_p2_pro/
   __init__.py                  integration setup and unload
   const.py                     domain and T9149 model constant
   config_flow.py               credentials and reauth flow
-  coordinator.py               15m EufyLife cloud polling
+  coordinator.py               15m EufyLife cloud polling and statistics import
+  diagnostics.py               redacted integration diagnostics
   sensor.py                    per-profile body composition sensors
   api/client.py                EufyLife login, automatic re-login, and measurement fetch
   api/measurements.py          T9149 filtering and sensor value mapping
