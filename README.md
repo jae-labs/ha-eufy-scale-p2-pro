@@ -29,6 +29,8 @@ Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic s
 
 ### Home Assistant (HACS / Marketplace)
 
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jae-labs&repository=ha-eufy-scale-p2-pro&category=integration)
+
 1. Add `https://github.com/jae-labs/ha-eufy-scale-p2-pro` as a custom **Integration** repository in HACS / Marketplace.
 2. Install **Eufy Smart Scale P2 Pro** and restart Home Assistant.
 3. Go to **Settings → Devices & Services → Add Integration → Eufy Smart Scale P2 Pro** and sign in with your EufyLife account and country code.
