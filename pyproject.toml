@@ -1,6 +1,6 @@
 [project]
 name = "ha-eufy-scale-p2-pro"
-version = "0.1.1"
+version = "0.1.2"
 description = "Home Assistant custom integration for the Eufy Smart Scale P2 Pro (T9149)."
 requires-python = ">=3.12"
 
