@@ -11,7 +11,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api.client import AuthenticationError, Client, CloudError
-from .api.measurements import latest
+from .api.measurements import FIELDS, hourly_statistics, latest
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,6 +30,62 @@ class ScaleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         )
         self.client = client
         self.last_raw_records: list[dict[str, Any]] = []
+        self._imported_latest: dict[str, float] = {}
+        self.imported_stat_points: int = 0
+
+    def import_entity_history(self, entity_id: str, customer: str, key: str) -> None:
+        """Import historical EufyLife measurements into HA Long-Term Statistics."""
+        if not self.last_raw_records:
+            return
+        rows = hourly_statistics(self.last_raw_records, customer, key)
+        if not rows:
+            return
+        newest = rows[-1]["start"].timestamp()
+        if self._imported_latest.get(entity_id, 0.0) >= newest:
+            return
+
+        try:
+            from homeassistant.components.recorder.models import (
+                StatisticData,
+                StatisticMeanType,
+                StatisticMetaData,
+            )
+            from homeassistant.components.recorder.statistics import (
+                async_import_statistics,
+            )
+        except ImportError:
+            _LOGGER.debug("Recorder statistics unavailable; skipping history import")
+            return
+
+        unit = FIELDS[key][1]
+        unit_class = "mass" if unit == "kg" else None
+        metadata = StatisticMetaData(
+            has_sum=False,
+            mean_type=StatisticMeanType.ARITHMETIC,
+            name=None,
+            source="recorder",
+            statistic_id=entity_id,
+            unit_class=unit_class,
+            unit_of_measurement=unit,
+        )
+        stats = [
+            StatisticData(
+                start=row["start"],
+                mean=row["mean"],
+                min=row["min"],
+                max=row["max"],
+                state=row["state"],
+            )
+            for row in rows
+        ]
+        try:
+            async_import_statistics(self.hass, metadata, stats)
+        except Exception:
+            _LOGGER.exception("Failed importing statistics for %s", entity_id)
+            return
+
+        self._imported_latest[entity_id] = newest
+        self.imported_stat_points += len(stats)
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         try:

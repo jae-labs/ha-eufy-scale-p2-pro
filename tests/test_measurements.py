@@ -1,8 +1,15 @@
-"""Tests for T9149 measurement filtering and value mapping."""
+"""Tests for T9149 measurement filtering, value mapping, and hourly statistics."""
 
 from __future__ import annotations
 
-from custom_components.eufy_scale_p2_pro.api.measurements import is_p2_pro, latest, value
+from datetime import UTC, datetime
+
+from custom_components.eufy_scale_p2_pro.api.measurements import (
+    hourly_statistics,
+    is_p2_pro,
+    latest,
+    value,
+)
 
 
 def test_is_p2_pro_filtering() -> None:
@@ -34,3 +41,24 @@ def test_missing_or_invalid_values() -> None:
     assert value({"body_fat": True}, "body_fat") is None
     assert value({}, "body_fat") is None
     assert value({"body_fat": 20.2}, "body_fat") == 20.2
+
+
+def test_hourly_statistics_groups_same_hour_and_sorts() -> None:
+    t1 = int(datetime(2026, 7, 10, 8, 10, tzinfo=UTC).timestamp())
+    t2 = int(datetime(2026, 7, 10, 8, 50, tzinfo=UTC).timestamp())
+    t3 = int(datetime(2026, 7, 11, 9, 15, tzinfo=UTC).timestamp())
+    records = [
+        {"customer_id": "a", "product_code": "eufy T9149", "update_time": t3, "scale_data": {"weight": 850}},
+        {"customer_id": "a", "product_code": "eufy T9149", "update_time": t2, "scale_data": {"weight": 842}},
+        {"customer_id": "a", "product_code": "eufy T9149", "update_time": t1, "scale_data": {"weight": 838}},
+        {"customer_id": "b", "product_code": "eufy T9149", "update_time": t1, "scale_data": {"weight": 600}},
+    ]
+    stats = hourly_statistics(records, "a", "weight")
+    assert len(stats) == 2
+    assert stats[0]["start"] == datetime(2026, 7, 10, 8, 0, tzinfo=UTC)
+    assert stats[0]["min"] == 83.8
+    assert stats[0]["max"] == 84.2
+    assert stats[0]["mean"] == 84.0
+    assert stats[0]["state"] == 84.2
+    assert stats[1]["start"] == datetime(2026, 7, 11, 9, 0, tzinfo=UTC)
+    assert stats[1]["state"] == 85.0

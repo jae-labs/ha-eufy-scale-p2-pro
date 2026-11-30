@@ -11,6 +11,7 @@ import pytest
 from custom_components.eufy_scale_p2_pro.api.client import (
     AuthenticationError,
     Client,
+    parse_customer_names,
 )
 
 
@@ -119,3 +120,14 @@ def test_raises_auth_error_when_credentials_rejected() -> None:
 
     with pytest.raises(AuthenticationError):
         asyncio.run(client.measurements())
+
+
+def test_parse_customer_names() -> None:
+    names = parse_customer_names(
+        [
+            {"id": "c1", "nick_name": "Luiz"},
+            {"customer_id": "c2", "name": "Maria"},
+            {"id": "c3", "name": "  "},
+        ]
+    )
+    assert names == {"c1": "Luiz", "c2": "Maria"}

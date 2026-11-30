@@ -1,7 +1,9 @@
-"""Measurement filtering and field mappings for T9149."""
+"""Measurement filtering, value mapping, and hourly statistics aggregation for T9149."""
 
 from __future__ import annotations
 
+from collections import defaultdict
+from datetime import UTC, datetime
 from typing import Any
 
 from ..const import MODEL_P2_PRO
@@ -51,3 +53,41 @@ def value(values: dict[str, Any], key: str) -> float | None:
     if isinstance(number, bool) or not isinstance(number, (float, int)) or number <= 0:
         return None
     return round(number * FIELDS[key][2], 2)
+
+
+def hourly_statistics(
+    records: list[dict[str, Any]],
+    customer: str,
+    key: str,
+) -> list[dict[str, Any]]:
+    buckets: dict[datetime, list[tuple[float, float]]] = defaultdict(list)
+    for record in records:
+        if not is_p2_pro(record):
+            continue
+        if str(record.get("customer_id") or "") != customer:
+            continue
+        timestamp = record.get("update_time") or record.get("create_time")
+        values = record.get("scale_data")
+        if not isinstance(timestamp, (int, float)) or not isinstance(values, dict):
+            continue
+        val = value(values, key)
+        if val is None:
+            continue
+        dt = datetime.fromtimestamp(timestamp, UTC)
+        hour_start = dt.replace(minute=0, second=0, microsecond=0)
+        buckets[hour_start].append((float(timestamp), val))
+
+    stats: list[dict[str, Any]] = []
+    for hour_start in sorted(buckets):
+        points = sorted(buckets[hour_start], key=lambda item: item[0])
+        vals = [val for _, val in points]
+        stats.append(
+            {
+                "start": hour_start,
+                "mean": round(sum(vals) / len(vals), 2),
+                "min": min(vals),
+                "max": max(vals),
+                "state": vals[-1],
+            }
+        )
+    return stats
