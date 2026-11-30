@@ -40,6 +40,7 @@ class Client:
         self.token: str | None = None
         self.user_id: str | None = None
         self.expires_at: float = 0.0
+        self.login_meta: dict[str, Any] = {}
 
     def _clear_session(self) -> None:
         self.token = None
@@ -106,6 +107,54 @@ class Client:
         self.token = token
         self.user_id = user_id
         self.expires_at = self._compute_expiry(data.get("expires_in"))
+        self.login_meta = {
+            "keys": sorted(data.keys()),
+            "domain": data.get("domain"),
+            "has_customers": bool(data.get("customers") or data.get("customer")),
+        }
+
+    async def probe_endpoint(
+        self, path: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        if not self._session_valid():
+            await self.login()
+        headers = {
+            "Uid": self.user_id or "",
+            "Token": self.token or "",
+            "User-Agent": "Eufylife-iOS-3.3.7-281",
+            "Accept": "*/*",
+        }
+        try:
+            async with self.session.get(
+                f"{BASE_URL}{path}",
+                headers=headers,
+                params=params,
+                timeout=REQUEST_TIMEOUT,
+            ) as response:
+                status = response.status
+                body = await response.json(content_type=None)
+        except Exception as err:
+            return {"error": type(err).__name__}
+        if isinstance(body, dict):
+            data = body.get("data")
+            out: dict[str, Any] = {
+                "status": status,
+                "res_code": body.get("res_code"),
+                "keys": sorted(body.keys()),
+                "data_type": type(data).__name__,
+            }
+            if isinstance(data, list):
+                out["count"] = len(data)
+                if data and isinstance(data[0], dict):
+                    out["first_keys"] = sorted(data[0].keys())
+                    out["first_time"] = data[0].get("update_time") or data[0].get("create_time")
+                    out["last_time"] = data[-1].get("update_time") or data[-1].get("create_time")
+            elif isinstance(data, dict):
+                out["data_keys"] = sorted(data.keys())
+            return out
+        if isinstance(body, list):
+            return {"status": status, "count": len(body)}
+        return {"status": status, "type": type(body).__name__}
 
     async def measurements(self) -> list[dict[str, Any]]:
         if not self._session_valid():

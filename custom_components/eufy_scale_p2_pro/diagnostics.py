@@ -41,8 +41,27 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     coordinator: ScaleCoordinator = entry.runtime_data
     raw = coordinator.last_raw_records
+    timestamps = [
+        t
+        for r in raw
+        if isinstance(t := (r.get("update_time") or r.get("create_time")), (int, float))
+    ]
+    newest = max(timestamps) if timestamps else 0
+    probes = {
+        "data_after_0": await coordinator.client.probe_endpoint("/v1/device/data", {"after": 0}),
+        "data_after_newest": await coordinator.client.probe_endpoint(
+            "/v1/device/data", {"after": int(newest)}
+        ),
+        "data_v2": await coordinator.client.probe_endpoint("/v2/device/data"),
+        "customer_all_target": await coordinator.client.probe_endpoint("/v1/customer/all_target"),
+        "user_setting": await coordinator.client.probe_endpoint("/v1/user/setting"),
+    }
     return {
+        "login_meta": coordinator.client.login_meta,
         "raw_record_count": len(raw),
-        "sample_records": [_summarize_record(r) for r in raw[:5]],
+        "oldest_time": min(timestamps) if timestamps else None,
+        "newest_time": max(timestamps) if timestamps else None,
+        "sample_records": [_summarize_record(r) for r in raw[:3]],
         "parsed_profile_count": len(coordinator.data or {}),
+        "probes": probes,
     }
