@@ -1,6 +1,9 @@
 {
   "domain": "eufy_scale_p2_pro",
   "name": "Eufy Smart Scale P2 Pro",
+  "after_dependencies": [
+    "recorder"
+  ],
   "codeowners": [
     "@luiz1361"
   ],
