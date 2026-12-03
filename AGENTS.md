@@ -7,11 +7,11 @@
 
 ## Commands
 
-- `uv run --with pytest --with aiohttp pytest -v` — run unit tests
-- `uv run --with ruff ruff check .` — lint
+- `uv run --locked --no-build pytest -v` — run unit tests
+- `uv run --locked --no-build ruff check .` — lint
 
 ## Constraints
 
 - Scope strictly to `T9149`; ignore all other devices.
 - Re-authenticate automatically before token expiry and on session rejection so users do not have to log in every 30 days.
-- Keep zero external pip dependencies beyond Home Assistant's bundled `aiohttp`; keep `uv.lock` untracked.
+- Keep zero external pip dependencies beyond Home Assistant's bundled `aiohttp`. Commit `uv.lock` whenever development dependencies change.
