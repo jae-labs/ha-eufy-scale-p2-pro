@@ -1,5 +1,6 @@
 <p align="center">
 <a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jae-labs/ha-eufy-scale-p2-pro/ci.yml?branch=main&label=CI" alt="CI"></a>
+<a href="https://app.codecov.io/gh/jae-labs/ha-eufy-scale-p2-pro"><img src="https://codecov.io/gh/jae-labs/ha-eufy-scale-p2-pro/branch/main/graph/badge.svg" alt="Integration test coverage"></a>
 <a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/releases"><img src="https://img.shields.io/github/v/release/jae-labs/ha-eufy-scale-p2-pro" alt="Release"></a>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/jae-labs/ha-eufy-scale-p2-pro" alt="License"></a>
 <a href="https://github.com/jae-labs/ha-eufy-scale-p2-pro/issues"><img src="https://img.shields.io/github/issues/jae-labs/ha-eufy-scale-p2-pro" alt="GitHub issues"></a>
@@ -9,6 +10,8 @@
 <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-custom-41bdf5?logo=homeassistantcommunitystore&logoColor=white" alt="HACS"></a>
 <a href="https://buymeacoffee.com/luiz1361"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-donate-orange.svg?logo=buymeacoffee" alt="Buy Me A Coffee"></a>
 </p>
+
+The coverage badge measures the Python code under `custom_components` on `main`. Download `test-coverage` from the [CI run](https://github.com/jae-labs/ha-eufy-scale-p2-pro/actions/workflows/ci.yml) to inspect its report.
 
 Standalone Home Assistant custom integration dedicated exclusively to the **eufy Smart Scale P2 Pro (`T9149`)**.
 
