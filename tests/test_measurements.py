@@ -62,3 +62,44 @@ def test_hourly_statistics_groups_same_hour_and_sorts() -> None:
     assert stats[0]["state"] == 84.2
     assert stats[1]["start"] == datetime(2026, 7, 11, 9, 0, tzinfo=UTC)
     assert stats[1]["state"] == 85.0
+
+
+def test_latest_skips_incomplete_records_and_keeps_first_at_same_timestamp() -> None:
+    valid = {"customer_id": 42, "model": "T9149", "update_time": 10, "scale_data": {"weight": 740}}
+    records = [
+        {**valid, "customer_id": ""},
+        {**valid, "update_time": "invalid"},
+        {**valid, "scale_data": []},
+        valid,
+        {**valid, "scale_data": {"weight": 800}},
+    ]
+
+    assert latest(records) == {"42": {"timestamp": 10, "values": {"weight": 740}}}
+
+
+def test_hourly_statistics_ignores_invalid_data_and_unsupported_models() -> None:
+    timestamp = datetime(2026, 1, 2, 8, 1, tzinfo=UTC).timestamp()
+    valid = {
+        "customer_id": "a",
+        "product_code": "T9149",
+        "create_time": timestamp,
+        "scale_data": {"weight": 740},
+    }
+    records = [
+        {**valid, "product_code": "T9148"},
+        {**valid, "create_time": "invalid"},
+        {**valid, "scale_data": []},
+        {**valid, "scale_data": {"weight": False}},
+        {**valid, "scale_data": {}},
+        valid,
+    ]
+
+    assert hourly_statistics(records, "a", "weight") == [
+        {
+            "start": datetime(2026, 1, 2, 8, tzinfo=UTC),
+            "mean": 74.0,
+            "min": 74.0,
+            "max": 74.0,
+            "state": 74.0,
+        },
+    ]
