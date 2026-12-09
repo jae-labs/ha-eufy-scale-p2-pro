@@ -1,7 +1,7 @@
 {
   "name": "Eufy Smart Scale P2 Pro",
-  "render_readme": true,
   "homeassistant": "2025.1.0",
+  "hide_default_branch": true,
   "zip_release": true,
   "filename": "eufy_scale_p2_pro.zip"
 }
