@@ -28,5 +28,3 @@ jobs:
     with:
       component: eufy_scale_p2_pro
       version: ${{ inputs.version || '' }}
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
