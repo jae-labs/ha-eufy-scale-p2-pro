@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from datetime import timedelta
 from typing import Any
 
@@ -37,7 +38,7 @@ class ScaleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         """Import historical EufyLife measurements into HA Long-Term Statistics."""
         if not self.last_raw_records:
             return
-        rows = hourly_statistics(self.last_raw_records, customer, key)
+        rows = hourly_statistics(self.last_raw_records, customer, key, include_sample_times=True)
         if not rows:
             return
         newest = rows[-1]
@@ -48,6 +49,9 @@ class ScaleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             if newest["start"] < previous["start"] or newest == previous:
                 return
             if newest["start"] == previous["start"]:
+                # A shorter poll must not overwrite previously accepted samples.
+                if not Counter(previous["sample_times"]) <= Counter(newest["sample_times"]):
+                    return
                 rows = [newest]
 
         try:

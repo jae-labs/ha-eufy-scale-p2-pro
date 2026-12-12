@@ -76,6 +76,8 @@ def hourly_statistics(
     records: list[dict[str, Any]],
     customer: str,
     key: str,
+    *,
+    include_sample_times: bool = False,
 ) -> list[dict[str, Any]]:
     buckets: dict[datetime, list[tuple[float, float]]] = defaultdict(list)
     for record in records:
@@ -109,4 +111,6 @@ def hourly_statistics(
                 "state": vals[-1],
             }
         )
+        if include_sample_times:
+            stats[-1]["sample_times"] = tuple(timestamp for timestamp, _ in points)
     return stats
