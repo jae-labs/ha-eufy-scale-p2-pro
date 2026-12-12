@@ -17,7 +17,7 @@ Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic s
 Measurements with unusable timestamps are ignored in both sensor readings and hourly history. Empty payloads do not replace the most recent measurement.
 Nonfinite or overflowing values are ignored without discarding other measurements.
 Diagnostics report a date range only for usable timestamps, while counting all received records.
-New readings within the most recently imported hour refresh that hour's history without re-importing older hours. Within that hour, incomplete polls do not replace more complete history.
+The first successful history import backfills all available hourly statistics. Later polls import new hours and refresh the most recently imported hour only when the new report changes the bucket and retains all previously accepted sample timestamps, including duplicates. Older hours are not re-imported, even when a poll crosses into a new hour.
 
 ## Stack
 
