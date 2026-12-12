@@ -15,7 +15,6 @@
 - Scope strictly to `T9149`; ignore all other devices.
 - Re-authenticate automatically before token expiry and on session rejection so users do not have to log in every 30 days.
 - Keep zero external pip dependencies beyond Home Assistant's bundled `aiohttp`. Commit `uv.lock` whenever development dependencies change.
-- All code changes must go through a pull request with passing CI checks; merge only after CI passes.
 - Every time code changes, scan and update affected docs and CI workflows in the same change.
 
 ## Testing
