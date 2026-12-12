@@ -30,7 +30,7 @@ New readings within the most recently imported hour refresh that hour's history 
 
 | Platform | Entities |
 | --- | --- |
-| `sensor` | Weight, Body fat, Body fat mass, Muscle mass, Skeletal muscle mass, Bone mass, Body water, Subcutaneous fat, Visceral fat, BMI, Basal metabolic rate, Body age, Protein, Heart rate (per account profile, with `measurement_time` attribute) |
+| `sensor` | Weight, Body fat, Body fat mass, Muscle mass, Skeletal muscle mass, Bone mass, Body water, Subcutaneous fat, Visceral fat, BMI, Basal metabolic rate, Body age, Protein, Heart rate (per account profile; each sensor reports `measurement_time` only when it has a usable reading) |
 
 ## Quick Start
 
