@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import json
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -570,6 +571,49 @@ def test_diagnostics_reports_counts_and_times_without_profile_data(integration):
         "named_profile_count": 1,
         "imported_stat_points": 3,
     }
+
+
+@pytest.mark.parametrize(
+    "unusable",
+    [True, float("nan"), float("inf"), 10**20],
+    ids=["boolean", "nan", "infinity", "out-of-range"],
+)
+def test_diagnostics_exports_only_usable_dates_as_strict_json(integration, unusable):
+    test_entry = entry()
+    coordinator = integration.coordinator.ScaleCoordinator(
+        object(), SimpleNamespace(customer_names={PROFILE: "Synthetic profile"})
+    )
+    test_entry.runtime_data = coordinator
+    coordinator.last_raw_records = [
+        {"update_time": unusable, "customer_id": PROFILE, "scale_data": {"weight": 725}}
+    ]
+    coordinator.data = {PROFILE: {"timestamp": TIMESTAMP, "values": {"weight": 725}}}
+
+    def export():
+        report = asyncio.run(
+            integration.diagnostics.async_get_config_entry_diagnostics(None, test_entry)
+        )
+        return json.loads(json.dumps(report, allow_nan=False))
+
+    unavailable = {
+        "raw_record_count": 1,
+        "oldest_time": None,
+        "newest_time": None,
+        "parsed_profile_count": 1,
+        "named_profile_count": 1,
+        "imported_stat_points": 0,
+    }
+    assert export() == unavailable
+
+    coordinator.last_raw_records.extend([
+        record(TIMESTAMP, weight=725),
+        {"create_time": TIMESTAMP - 7, "customer_id": PROFILE},
+    ])
+    assert export() == (unavailable | {
+        "raw_record_count": 3,
+        "oldest_time": TIMESTAMP - 7,
+        "newest_time": TIMESTAMP,
+    })
 
 
 def test_sensor_setup_registers_each_profile_once_as_data_arrives(integration):
