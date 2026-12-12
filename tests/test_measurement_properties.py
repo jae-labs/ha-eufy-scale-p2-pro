@@ -15,8 +15,8 @@ _BASE_HOUR = datetime(2026, 1, 2, 8, tzinfo=UTC)
 _BASE_TIMESTAMP = int(_BASE_HOUR.timestamp())
 _CUSTOMER = "synthetic-profile"
 
-# Keep the pilot deterministic and cheap in ordinary local and PR test runs.
-_PILOT = settings(max_examples=60, derandomize=True, database=None)
+# Use the same bounded settings in local and PR runs.
+_PROPERTY_SETTINGS = settings(max_examples=60, derandomize=True, database=None)
 _READINGS = st.dictionaries(
     keys=st.integers(min_value=0, max_value=3 * 3600 - 1),
     values=st.integers(min_value=20, max_value=200),
@@ -40,7 +40,7 @@ def _record(timestamp: object, weight_kg: int) -> dict[str, Any]:
     }
 
 
-@_PILOT
+@_PROPERTY_SETTINGS
 @given(readings=_READINGS, bad_insertions=_BAD_INSERTIONS)
 def test_unusable_timestamps_do_not_change_valid_batch(
     readings: dict[int, int],
@@ -57,7 +57,7 @@ def test_unusable_timestamps_do_not_change_valid_batch(
     )
 
 
-@_PILOT
+@_PROPERTY_SETTINGS
 @given(readings=_READINGS)
 def test_batch_order_preserves_latest_and_hourly_statistics(readings: dict[int, int]) -> None:
     newest = max(readings)
@@ -87,7 +87,7 @@ def test_batch_order_preserves_latest_and_hourly_statistics(readings: dict[int, 
         assert hourly_statistics(records, _CUSTOMER, "weight") == expected_history
 
 
-@_PILOT
+@_PROPERTY_SETTINGS
 @given(
     readings=_READINGS,
     bad_values=st.lists(
@@ -114,7 +114,7 @@ def test_unusable_values_do_not_reach_sensors_or_hourly_history(
         assert value({"weight": bad_value}, "weight") is None
 
 
-@_PILOT
+@_PROPERTY_SETTINGS
 @given(
     raw_weight=st.sampled_from((1.5e308, 1.7e308, 1.79e308)),
     samples=st.integers(min_value=12, max_value=24),

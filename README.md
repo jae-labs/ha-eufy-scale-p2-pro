@@ -59,7 +59,7 @@ Python requirements are in [`pyproject.toml`](pyproject.toml) and the developmen
    uv run --locked --no-build ruff check .
    ```
 
-The offline measurement-property pilot runs with the regular test suite. Each property runs up to 60 generated examples with deterministic inputs and no saved example database.
+Run the offline measurement properties with `uv run --locked --no-build pytest tests/test_measurement_properties.py`. They also run with the full suite.
 
 Common commands:
 
