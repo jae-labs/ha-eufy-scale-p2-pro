@@ -35,7 +35,11 @@ def is_p2_pro(record: dict[str, Any]) -> bool:
 
 def parse_measurement_time(record: dict[str, Any]) -> tuple[int | float, datetime] | None:
     """Return a usable Unix timestamp and its corresponding UTC datetime."""
-    timestamp = record.get("update_time") or record.get("create_time")
+    update_time = record.get("update_time")
+    # False is malformed, not the legacy numeric-zero fallback sentinel.
+    if isinstance(update_time, bool):
+        return None
+    timestamp = update_time or record.get("create_time")
     if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
         return None
     try:
