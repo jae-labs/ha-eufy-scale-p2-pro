@@ -534,6 +534,41 @@ def test_history_rejects_truncated_same_hour_snapshots_but_accepts_corrections(
     ]
 
 
+def test_history_rollovers_preserve_accepted_hours_and_retry_new_hours(integration, monkeypatch):
+    importer = install_recorder(monkeypatch)
+    coordinator = integration.coordinator.ScaleCoordinator(object(), Mock())
+    earlier_hour = HOUR - timedelta(hours=1)
+    first = record(weight=740)
+    second = record(TIMESTAMP + 900, weight=760)
+    coordinator.last_raw_records = [record(TIMESTAMP - 3600, weight=720), first, second]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    assert importer.call_args.args[2] == [
+        {"start": earlier_hour, "mean": 72.0, "min": 72.0, "max": 72.0, "state": 72.0},
+        {"start": HOUR, "mean": 75.0, "min": 74.0, "max": 76.0, "state": 76.0},
+    ]
+
+    next_hour = HOUR + timedelta(hours=1)
+    next_record = record(TIMESTAMP + 3600, weight=780)
+    next_extra = record(TIMESTAMP + 4500, weight=800)
+    coordinator.last_raw_records = [second, next_record, next_extra]
+    importer.side_effect = [RuntimeError("recorder offline"), None, None]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    assert coordinator.imported_stat_points == 2
+
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    expected = [{"start": next_hour, "mean": 79.0, "min": 78.0, "max": 80.0, "state": 80.0}]
+    assert [call.args[2] for call in importer.call_args_list[1:]] == [expected, expected]
+    assert coordinator.imported_stat_points == 3
+
+    final_hour = HOUR + timedelta(hours=2)
+    coordinator.last_raw_records = [second, next_extra, record(TIMESTAMP + 7200, weight=820)]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    assert importer.call_args.args[2] == [
+        {"start": final_hour, "mean": 82.0, "min": 82.0, "max": 82.0, "state": 82.0}
+    ]
+    assert coordinator.imported_stat_points == 4
+
+
 def test_diagnostics_reports_counts_and_times_without_profile_data(integration):
     test_entry = entry()
     coordinator = integration.coordinator.ScaleCoordinator(

@@ -46,13 +46,20 @@ class ScaleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         if newest["start"].timestamp() <= 0:
             return
         if previous is not None:
-            if newest["start"] < previous["start"] or newest == previous:
+            cutoff = previous["start"]
+            accepted_samples = Counter(previous["sample_times"])
+            rows = [
+                row
+                for row in rows
+                if row["start"] > cutoff
+                or (
+                    row["start"] == cutoff
+                    and row != previous
+                    and accepted_samples <= Counter(row["sample_times"])
+                )
+            ]
+            if not rows:
                 return
-            if newest["start"] == previous["start"]:
-                # A shorter poll must not overwrite previously accepted samples.
-                if not Counter(previous["sample_times"]) <= Counter(newest["sample_times"]):
-                    return
-                rows = [newest]
 
         try:
             from homeassistant.components.recorder.models import (
