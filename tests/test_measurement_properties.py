@@ -9,14 +9,14 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from custom_components.eufy_scale_p2_pro.api.measurements import hourly_statistics, latest
+from custom_components.eufy_scale_p2_pro.api.measurements import hourly_statistics, latest, value
 
 _BASE_HOUR = datetime(2026, 1, 2, 8, tzinfo=UTC)
 _BASE_TIMESTAMP = int(_BASE_HOUR.timestamp())
 _CUSTOMER = "synthetic-profile"
 
-# Keep the pilot deterministic and cheap in ordinary local and PR test runs.
-_PILOT = settings(max_examples=60, derandomize=True, database=None)
+# Use the same bounded settings in local and PR runs.
+_PROPERTY_SETTINGS = settings(max_examples=60, derandomize=True, database=None)
 _READINGS = st.dictionaries(
     keys=st.integers(min_value=0, max_value=3 * 3600 - 1),
     values=st.integers(min_value=20, max_value=200),
@@ -40,7 +40,7 @@ def _record(timestamp: object, weight_kg: int) -> dict[str, Any]:
     }
 
 
-@_PILOT
+@_PROPERTY_SETTINGS
 @given(readings=_READINGS, bad_insertions=_BAD_INSERTIONS)
 def test_unusable_timestamps_do_not_change_valid_batch(
     readings: dict[int, int],
@@ -57,7 +57,7 @@ def test_unusable_timestamps_do_not_change_valid_batch(
     )
 
 
-@_PILOT
+@_PROPERTY_SETTINGS
 @given(readings=_READINGS)
 def test_batch_order_preserves_latest_and_hourly_statistics(readings: dict[int, int]) -> None:
     newest = max(readings)
@@ -85,3 +85,56 @@ def test_batch_order_preserves_latest_and_hourly_statistics(readings: dict[int, 
     for records in (valid, list(reversed(valid))):
         assert latest(records) == expected_latest
         assert hourly_statistics(records, _CUSTOMER, "weight") == expected_history
+
+
+@_PROPERTY_SETTINGS
+@given(
+    readings=_READINGS,
+    bad_values=st.lists(
+        st.sampled_from((float("nan"), float("inf"), float("-inf"), 10**400)),
+        min_size=1,
+        max_size=6,
+    ),
+)
+def test_unusable_values_do_not_reach_sensors_or_hourly_history(
+    readings: dict[int, int],
+    bad_values: list[int | float],
+) -> None:
+    valid = [_record(_BASE_TIMESTAMP + seconds, kg) for seconds, kg in readings.items()]
+    mixed = list(valid)
+    for offset, bad_value in enumerate(bad_values):
+        bad_reading = _record(_BASE_TIMESTAMP + offset, 0)
+        bad_reading["scale_data"] = {"weight": bad_value}
+        mixed.insert(2 * offset, bad_reading)
+
+    assert hourly_statistics(mixed, _CUSTOMER, "weight") == hourly_statistics(
+        valid, _CUSTOMER, "weight"
+    )
+    for bad_value in bad_values:
+        assert value({"weight": bad_value}, "weight") is None
+
+
+@_PROPERTY_SETTINGS
+@given(
+    raw_weight=st.sampled_from((1.5e308, 1.7e308, 1.79e308)),
+    samples=st.integers(min_value=12, max_value=24),
+)
+def test_hourly_mean_remains_finite_when_the_sum_overflows(
+    raw_weight: float,
+    samples: int,
+) -> None:
+    records = [
+        {**_record(_BASE_TIMESTAMP + offset, 0), "scale_data": {"weight": raw_weight}}
+        for offset in range(samples)
+    ]
+    expected_weight = round(raw_weight * 0.1, 2)
+
+    assert hourly_statistics(records, _CUSTOMER, "weight") == [
+        {
+            "start": _BASE_HOUR,
+            "mean": expected_weight,
+            "min": expected_weight,
+            "max": expected_weight,
+            "state": expected_weight,
+        },
+    ]

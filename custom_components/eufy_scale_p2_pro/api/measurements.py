@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC, datetime
+from math import isfinite
+from statistics import mean
 from typing import Any
 
 from ..const import MODEL_P2_PRO
@@ -63,7 +65,11 @@ def value(values: dict[str, Any], key: str) -> float | None:
     number = values.get(key)
     if isinstance(number, bool) or not isinstance(number, (float, int)) or number <= 0:
         return None
-    return round(number * FIELDS[key][2], 2)
+    try:
+        scaled = number * FIELDS[key][2]
+    except OverflowError:
+        return None
+    return round(scaled, 2) if isfinite(scaled) else None
 
 
 def hourly_statistics(
@@ -92,10 +98,12 @@ def hourly_statistics(
     for hour_start in sorted(buckets):
         points = sorted(buckets[hour_start], key=lambda item: item[0])
         vals = [val for _, val in points]
+        total = sum(vals)
+        average = total / len(vals) if isfinite(total) else mean(vals)
         stats.append(
             {
                 "start": hour_start,
-                "mean": round(sum(vals) / len(vals), 2),
+                "mean": round(average, 2),
                 "min": min(vals),
                 "max": max(vals),
                 "state": vals[-1],
