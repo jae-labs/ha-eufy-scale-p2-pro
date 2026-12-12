@@ -42,7 +42,7 @@ Home Assistant compatibility is declared in [`hacs.json`](hacs.json).
 
 1. Add `https://github.com/jae-labs/ha-eufy-scale-p2-pro` as a custom **Integration** repository in HACS / Marketplace.
 2. Install **Eufy Smart Scale P2 Pro** and restart Home Assistant.
-3. Go to **Settings → Devices & Services → Add Integration → Eufy Smart Scale P2 Pro** and sign in with your EufyLife account and country code.
+3. Go to **Settings → Devices & Services → Add Integration → Eufy Smart Scale P2 Pro** and sign in with your EufyLife account and its two-letter country code (for example, `IE`).
 
 ### Local Development
 
