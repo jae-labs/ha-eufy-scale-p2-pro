@@ -105,6 +105,6 @@ class ScaleSensor(CoordinatorEntity[ScaleCoordinator], SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         timestamp = (self.coordinator.data or {}).get(self.customer, {}).get("timestamp")
-        if not timestamp or self.native_value is None:
+        if not timestamp:
             return {}
         return {"measurement_time": datetime.fromtimestamp(timestamp, UTC).isoformat()}

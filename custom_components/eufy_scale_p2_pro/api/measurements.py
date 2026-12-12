@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC, datetime
-from math import isfinite
-from statistics import mean
 from typing import Any
 
 from ..const import MODEL_P2_PRO
@@ -33,32 +31,16 @@ def is_p2_pro(record: dict[str, Any]) -> bool:
     return bool(model and MODEL_P2_PRO in str(model).upper())
 
 
-def parse_measurement_time(record: dict[str, Any]) -> tuple[int | float, datetime] | None:
-    """Return a usable Unix timestamp and its corresponding UTC datetime."""
-    update_time = record.get("update_time")
-    # False is malformed, not the legacy numeric-zero fallback sentinel.
-    if isinstance(update_time, bool):
-        return None
-    timestamp = update_time or record.get("create_time")
-    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
-        return None
-    try:
-        return timestamp, datetime.fromtimestamp(timestamp, UTC)
-    except (OverflowError, OSError, ValueError):
-        return None
-
-
 def latest(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
     for record in records:
         if not is_p2_pro(record):
             continue
         customer = record.get("customer_id")
-        measurement_time = parse_measurement_time(record)
+        timestamp = record.get("update_time") or record.get("create_time")
         values = record.get("scale_data")
-        if not customer or measurement_time is None or not isinstance(values, dict) or not values:
+        if not customer or not isinstance(timestamp, (int, float)) or not isinstance(values, dict):
             continue
-        timestamp, _ = measurement_time
         customer_id = str(customer)
         if customer_id in result and result[customer_id]["timestamp"] >= timestamp:
             continue
@@ -70,19 +52,13 @@ def value(values: dict[str, Any], key: str) -> float | None:
     number = values.get(key)
     if isinstance(number, bool) or not isinstance(number, (float, int)) or number <= 0:
         return None
-    try:
-        scaled = number * FIELDS[key][2]
-    except OverflowError:
-        return None
-    return round(scaled, 2) if isfinite(scaled) else None
+    return round(number * FIELDS[key][2], 2)
 
 
 def hourly_statistics(
     records: list[dict[str, Any]],
     customer: str,
     key: str,
-    *,
-    include_sample_times: bool = False,
 ) -> list[dict[str, Any]]:
     buckets: dict[datetime, list[tuple[float, float]]] = defaultdict(list)
     for record in records:
@@ -90,14 +66,14 @@ def hourly_statistics(
             continue
         if str(record.get("customer_id") or "") != customer:
             continue
-        measurement_time = parse_measurement_time(record)
+        timestamp = record.get("update_time") or record.get("create_time")
         values = record.get("scale_data")
-        if measurement_time is None or not isinstance(values, dict):
+        if not isinstance(timestamp, (int, float)) or not isinstance(values, dict):
             continue
         val = value(values, key)
         if val is None:
             continue
-        timestamp, dt = measurement_time
+        dt = datetime.fromtimestamp(timestamp, UTC)
         hour_start = dt.replace(minute=0, second=0, microsecond=0)
         buckets[hour_start].append((float(timestamp), val))
 
@@ -105,17 +81,13 @@ def hourly_statistics(
     for hour_start in sorted(buckets):
         points = sorted(buckets[hour_start], key=lambda item: item[0])
         vals = [val for _, val in points]
-        total = sum(vals)
-        average = total / len(vals) if isfinite(total) else mean(vals)
         stats.append(
             {
                 "start": hour_start,
-                "mean": round(average, 2),
+                "mean": round(sum(vals) / len(vals), 2),
                 "min": min(vals),
                 "max": max(vals),
                 "state": vals[-1],
             }
         )
-        if include_sample_times:
-            stats[-1]["sample_times"] = tuple(timestamp for timestamp, _ in points)
     return stats
