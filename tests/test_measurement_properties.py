@@ -120,3 +120,17 @@ def test_latest_partial_measurements_do_not_inherit_older_fields_or_cross_profil
     }
 
     assert latest([*older, *other, newest]) == expected
+
+
+@_PROPERTY_SETTINGS
+@given(first=st.integers(100, 999), second=st.integers(100, 999))
+def test_hourly_mean_preserves_fractional_kilograms(first: int, second: int) -> None:
+    # An even and an odd raw tenth-kilogram value give a mean halfway between two tenths.
+    raw_weights = (2 * first, 2 * second + 1)
+    records = [
+        {**_record(_BASE_TIMESTAMP + offset, 0), "scale_data": {"weight": raw}}
+        for offset, raw in enumerate(raw_weights)
+    ]
+
+    (bucket,) = hourly_statistics(records, _CUSTOMER, "weight")
+    assert bucket["mean"] == sum(raw_weights) / 20
