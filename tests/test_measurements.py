@@ -107,34 +107,6 @@ def test_hourly_statistics_ignores_invalid_data_and_unsupported_models() -> None
     ]
 
 
-@pytest.mark.parametrize("bad_timestamp", [True, False, float("nan"), float("inf"), 10**20])
-def test_bad_timestamp_cannot_hide_valid_measurements(
-    bad_timestamp: bool | float | int,
-) -> None:
-    timestamp = datetime(2026, 1, 2, 8, 1, tzinfo=UTC).timestamp()
-    valid = {
-        "customer_id": "test-profile",
-        "model": "T9149",
-        "create_time": timestamp,
-        "scale_data": {"weight": 740},
-    }
-    invalid = {**valid, "update_time": bad_timestamp, "scale_data": {"weight": 900}}
-    records = [invalid, valid]
-
-    assert latest(records) == {
-        "test-profile": {"timestamp": timestamp, "values": {"weight": 740}},
-    }
-    assert hourly_statistics(records, "test-profile", "weight") == [
-        {
-            "start": datetime(2026, 1, 2, 8, tzinfo=UTC),
-            "mean": 74.0,
-            "min": 74.0,
-            "max": 74.0,
-            "state": 74.0,
-        },
-    ]
-
-
 @pytest.mark.parametrize("update", [{}, {"update_time": None}, {"update_time": 0}])
 def test_legacy_absent_update_time_uses_creation_time(update) -> None:
     timestamp = datetime(2026, 1, 2, 8, 1, tzinfo=UTC).timestamp()

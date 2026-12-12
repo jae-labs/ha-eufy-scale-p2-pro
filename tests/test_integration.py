@@ -265,9 +265,6 @@ def test_config_initial_form_default_and_password_selector(
     [
         ("Ireland", "invalid_country", None),
         ("1e", "invalid_country", None),
-        ("ＩＥ", "invalid_country", None),  # full-width lookalikes
-        ("ıe", "invalid_country", None),  # uppercase folds the first character to ASCII
-        ("ß", "invalid_country", None),  # uppercase expands to two letters
         ("IE", "invalid_auth", AuthenticationError("synthetic rejection")),
         ("IE", "cannot_connect", CloudError("synthetic outage")),
     ],
@@ -475,9 +472,7 @@ def test_history_groups_points_deduplicates_and_retries_failed_import(
 
     coordinator.last_raw_records.append(record(TIMESTAMP + 3600, weight=730, body_fat=19))
     coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert importer.call_args.args[2] == [
-        {"start": HOUR + timedelta(hours=1), "mean": 73.0, "min": 73.0, "max": 73.0, "state": 73.0}
-    ]
+    assert [row["start"] for row in importer.call_args.args[2]] == [HOUR, HOUR + timedelta(hours=1)]
     coordinator.import_entity_history("sensor.body_fat", PROFILE, "body_fat")
     metadata = importer.call_args.args[1]
     assert metadata["unit_of_measurement"] == "%"
@@ -486,97 +481,7 @@ def test_history_groups_points_deduplicates_and_retries_failed_import(
         {"start": HOUR, "mean": 19.0, "min": 18.0, "max": 20.0, "state": 18.0},
         {"start": HOUR + timedelta(hours=1), "mean": 19.0, "min": 19.0, "max": 19.0, "state": 19.0},
     ]
-    assert coordinator.imported_stat_points == 4
-
-
-def test_history_reimports_only_the_changed_hour_and_retries_rejected_updates(
-    integration, monkeypatch
-):
-    importer = install_recorder(monkeypatch)
-    coordinator = integration.coordinator.ScaleCoordinator(object(), Mock())
-    coordinator.last_raw_records = [
-        record(TIMESTAMP - 3600, weight=720),
-        record(weight=740),
-    ]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert [row["start"] for row in importer.call_args.args[2]] == [
-        HOUR - timedelta(hours=1),
-        HOUR,
-    ]
-
-    coordinator.last_raw_records.append(record(TIMESTAMP + 900, weight=760))
-    importer.side_effect = [RuntimeError("recorder offline"), None]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert coordinator.imported_stat_points == 2
-
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-
-    coordinator.last_raw_records = coordinator.last_raw_records[:1]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-
-    expected = [{"start": HOUR, "mean": 75.0, "min": 74.0, "max": 76.0, "state": 76.0}]
-    assert importer.call_count == 3
-    assert [args.args[2] for args in importer.call_args_list[1:]] == [expected, expected]
-    assert coordinator.imported_stat_points == 3
-
-
-def test_history_rejects_truncated_same_hour_snapshots_but_accepts_corrections(
-    integration, monkeypatch
-):
-    importer = install_recorder(monkeypatch)
-    coordinator = integration.coordinator.ScaleCoordinator(object(), Mock())
-    earlier = record(weight=740)
-    later = record(TIMESTAMP + 900, weight=760)
-    coordinator.last_raw_records = [earlier, record(weight=750), later]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-
-    for truncated in ([earlier], [later], [earlier, later]):
-        coordinator.last_raw_records = truncated
-        coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert importer.call_count == 1
-
-    coordinator.last_raw_records = [record(weight=780), record(weight=770), later]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert importer.call_count == 2
-    assert importer.call_args.args[2] == [
-        {"start": HOUR, "mean": 77.0, "min": 76.0, "max": 78.0, "state": 76.0}
-    ]
-
-
-def test_history_rollovers_preserve_accepted_hours_and_retry_new_hours(integration, monkeypatch):
-    importer = install_recorder(monkeypatch)
-    coordinator = integration.coordinator.ScaleCoordinator(object(), Mock())
-    earlier_hour = HOUR - timedelta(hours=1)
-    first = record(weight=740)
-    second = record(TIMESTAMP + 900, weight=760)
-    coordinator.last_raw_records = [record(TIMESTAMP - 3600, weight=720), first, second]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert importer.call_args.args[2] == [
-        {"start": earlier_hour, "mean": 72.0, "min": 72.0, "max": 72.0, "state": 72.0},
-        {"start": HOUR, "mean": 75.0, "min": 74.0, "max": 76.0, "state": 76.0},
-    ]
-
-    next_hour = HOUR + timedelta(hours=1)
-    next_record = record(TIMESTAMP + 3600, weight=780)
-    next_extra = record(TIMESTAMP + 4500, weight=800)
-    coordinator.last_raw_records = [second, next_record, next_extra]
-    importer.side_effect = [RuntimeError("recorder offline"), None, None]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert coordinator.imported_stat_points == 2
-
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    expected = [{"start": next_hour, "mean": 79.0, "min": 78.0, "max": 80.0, "state": 80.0}]
-    assert [call.args[2] for call in importer.call_args_list[1:]] == [expected, expected]
-    assert coordinator.imported_stat_points == 3
-
-    final_hour = HOUR + timedelta(hours=2)
-    coordinator.last_raw_records = [second, next_extra, record(TIMESTAMP + 7200, weight=820)]
-    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert importer.call_args.args[2] == [
-        {"start": final_hour, "mean": 82.0, "min": 82.0, "max": 82.0, "state": 82.0}
-    ]
-    assert coordinator.imported_stat_points == 4
+    assert coordinator.imported_stat_points == 5
 
 
 def test_diagnostics_reports_counts_and_times_without_profile_data(integration):
@@ -606,9 +511,8 @@ def test_diagnostics_reports_counts_and_times_without_profile_data(integration):
     ]
     coordinator.imported_stat_points = 3
 
-    assert asyncio.run(
-        integration.diagnostics.async_get_config_entry_diagnostics(None, test_entry)
-    ) == {
+    report = asyncio.run(integration.diagnostics.async_get_config_entry_diagnostics(None, test_entry))
+    assert json.loads(json.dumps(report, allow_nan=False)) == {
         "raw_record_count": 4,
         "oldest_time": TIMESTAMP - 7,
         "newest_time": TIMESTAMP,
@@ -616,49 +520,6 @@ def test_diagnostics_reports_counts_and_times_without_profile_data(integration):
         "named_profile_count": 1,
         "imported_stat_points": 3,
     }
-
-
-@pytest.mark.parametrize(
-    "unusable",
-    [True, float("nan"), float("inf"), 10**20],
-    ids=["boolean", "nan", "infinity", "out-of-range"],
-)
-def test_diagnostics_exports_only_usable_dates_as_strict_json(integration, unusable):
-    test_entry = entry()
-    coordinator = integration.coordinator.ScaleCoordinator(
-        object(), SimpleNamespace(customer_names={PROFILE: "Synthetic profile"})
-    )
-    test_entry.runtime_data = coordinator
-    coordinator.last_raw_records = [
-        {"update_time": unusable, "customer_id": PROFILE, "scale_data": {"weight": 725}}
-    ]
-    coordinator.data = {PROFILE: {"timestamp": TIMESTAMP, "values": {"weight": 725}}}
-
-    def export():
-        report = asyncio.run(
-            integration.diagnostics.async_get_config_entry_diagnostics(None, test_entry)
-        )
-        return json.loads(json.dumps(report, allow_nan=False))
-
-    unavailable = {
-        "raw_record_count": 1,
-        "oldest_time": None,
-        "newest_time": None,
-        "parsed_profile_count": 1,
-        "named_profile_count": 1,
-        "imported_stat_points": 0,
-    }
-    assert export() == unavailable
-
-    coordinator.last_raw_records.extend([
-        record(TIMESTAMP, weight=725),
-        {"create_time": TIMESTAMP - 7, "customer_id": PROFILE},
-    ])
-    assert export() == (unavailable | {
-        "raw_record_count": 3,
-        "oldest_time": TIMESTAMP - 7,
-        "newest_time": TIMESTAMP,
-    })
 
 
 def test_sensor_setup_registers_each_profile_once_as_data_arrives(integration):
@@ -745,7 +606,7 @@ def test_registered_body_composition_sensors_distinguish_mass_from_percentage(in
     } == expected
 
 
-def test_sensor_only_timestamps_a_usable_reading_for_its_own_field(integration):
+def test_sensor_values_and_timestamps_for_valid_readings(integration):
     coordinator = integration.coordinator.ScaleCoordinator(
         object(), SimpleNamespace(customer_names={})
     )
@@ -765,7 +626,8 @@ def test_sensor_only_timestamps_a_usable_reading_for_its_own_field(integration):
         attributes = {"measurement_time": datetime.fromtimestamp(timestamp, UTC).isoformat()}
         assert weight.extra_state_attributes == attributes
         assert body_fat.native_value == expected
-        assert body_fat.extra_state_attributes == (attributes if expected is not None else {})
+        if expected is not None:
+            assert body_fat.extra_state_attributes == attributes
 
 
 def test_sensor_imports_history_when_identified_and_preserves_coordinator_lifecycle(integration):

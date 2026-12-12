@@ -14,10 +14,6 @@
 Standalone Home Assistant custom integration dedicated exclusively to the **eufy Smart Scale P2 Pro (`T9149`)**.
 
 Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic session re-login.
-Measurements with unusable timestamps are ignored in both sensor readings and hourly history. Boolean update timestamps are invalid, not a signal to fall back to creation time. Empty payloads do not replace the most recent measurement.
-Nonfinite or overflowing values are ignored without discarding other measurements.
-Diagnostics report a date range only for usable timestamps, while counting all received records.
-The first successful history import backfills all available hourly statistics. Later polls import new hours and refresh the most recently imported hour only when the new report changes the bucket and retains all previously accepted sample timestamps, including duplicates. Older hours are not re-imported, even when a poll crosses into a new hour.
 
 ## Stack
 
@@ -30,7 +26,7 @@ The first successful history import backfills all available hourly statistics. L
 
 | Platform | Entities |
 | --- | --- |
-| `sensor` | Weight, Body fat, Body fat mass, Muscle mass, Skeletal muscle mass, Bone mass, Body water, Subcutaneous fat, Visceral fat, BMI, Basal metabolic rate, Body age, Protein, Heart rate (per account profile; each sensor reports `measurement_time` only when it has a usable reading) |
+| `sensor` | Weight, Body fat, Body fat mass, Muscle mass, Skeletal muscle mass, Bone mass, Body water, Subcutaneous fat, Visceral fat, BMI, Basal metabolic rate, Body age, Protein, Heart rate (per account profile, with `measurement_time` attribute) |
 
 ## Quick Start
 
@@ -42,7 +38,7 @@ Home Assistant compatibility is declared in [`hacs.json`](hacs.json).
 
 1. Add `https://github.com/jae-labs/ha-eufy-scale-p2-pro` as a custom **Integration** repository in HACS / Marketplace.
 2. Install **Eufy Smart Scale P2 Pro** and restart Home Assistant.
-3. Go to **Settings → Devices & Services → Add Integration → Eufy Smart Scale P2 Pro** and sign in with your EufyLife account and its two-letter country code (for example, `IE`).
+3. Go to **Settings → Devices & Services → Add Integration → Eufy Smart Scale P2 Pro** and sign in with your EufyLife account and country code.
 
 ### Local Development
 
