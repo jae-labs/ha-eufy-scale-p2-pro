@@ -265,6 +265,9 @@ def test_config_initial_form_default_and_password_selector(
     [
         ("Ireland", "invalid_country", None),
         ("1e", "invalid_country", None),
+        ("ＩＥ", "invalid_country", None),  # full-width lookalikes
+        ("ıe", "invalid_country", None),  # uppercase folds the first character to ASCII
+        ("ß", "invalid_country", None),  # uppercase expands to two letters
         ("IE", "invalid_auth", AuthenticationError("synthetic rejection")),
         ("IE", "cannot_connect", CloudError("synthetic outage")),
     ],
@@ -276,6 +279,7 @@ def test_config_rejects_bad_country_or_cloud_login(
 
     form = asyncio.run(flow.async_step_user({**ENTRY_DATA, "country": country}))
 
+    assert form["type"] == "form"
     assert form["step_id"] == "user"
     assert form["errors"] == {"base": reason}
     if error is None:

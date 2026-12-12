@@ -32,10 +32,11 @@ class ScaleFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             email = user_input[CONF_EMAIL].strip()
-            country = user_input[CONF_COUNTRY].strip().upper()
-            if len(country) != 2 or not country.isalpha():
+            country = user_input[CONF_COUNTRY].strip()
+            if len(country) != 2 or not country.isascii() or not country.isalpha():
                 errors["base"] = "invalid_country"
             else:
+                country = country.upper()
                 client = Client(
                     async_get_clientsession(self.hass),
                     email,
