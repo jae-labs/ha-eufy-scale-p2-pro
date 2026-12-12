@@ -14,7 +14,7 @@
 Standalone Home Assistant custom integration dedicated exclusively to the **eufy Smart Scale P2 Pro (`T9149`)**.
 
 Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic session re-login.
-Measurements with unusable timestamps are ignored in both sensor readings and hourly history.
+Measurements with unusable timestamps are ignored in both sensor readings and hourly history. Empty payloads do not replace the most recent measurement.
 Nonfinite or overflowing values are ignored without discarding other measurements.
 New readings within the most recently imported hour refresh that hour's history without re-importing older hours. Within that hour, incomplete polls do not replace more complete history.
 
