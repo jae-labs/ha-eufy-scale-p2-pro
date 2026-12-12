@@ -709,6 +709,38 @@ def test_sensor_exposes_metadata_values_and_utc_timestamp(integration):
     assert bmi.native_value is None
 
 
+def test_registered_body_composition_sensors_distinguish_mass_from_percentage(integration):
+    coordinator = integration.coordinator.ScaleCoordinator(
+        object(), SimpleNamespace(customer_names={})
+    )
+    readings = {
+        "body_fat_mass": 14.2,
+        "muscle_mass": 50.6,
+        "skeletal_muscle_mass": 28.1,
+        "bone_mass": 3.2,
+        "body_fat": 19.8,
+    }
+    coordinator.data = {PROFILE: {"timestamp": TIMESTAMP, "values": readings}}
+    test_entry = entry()
+    test_entry.runtime_data = coordinator
+    added = []
+    asyncio.run(integration.sensor.async_setup_entry(None, test_entry, added.extend))
+    sensors = {sensor.key: sensor for sensor in added}
+
+    mass_keys = ("body_fat_mass", "muscle_mass", "skeletal_muscle_mass", "bone_mass")
+    expected = {key: (readings[key], "kg", "weight", "measurement") for key in mass_keys}
+    expected["body_fat"] = (19.8, "%", None, "measurement")
+    assert {
+        key: (
+            sensors[key].native_value,
+            sensors[key]._attr_native_unit_of_measurement,
+            getattr(sensors[key], "_attr_device_class", None),
+            sensors[key]._attr_state_class,
+        )
+        for key in expected
+    } == expected
+
+
 def test_sensor_only_timestamps_a_usable_reading_for_its_own_field(integration):
     coordinator = integration.coordinator.ScaleCoordinator(
         object(), SimpleNamespace(customer_names={})
