@@ -540,10 +540,21 @@ def test_sensor_setup_registers_each_profile_once_as_data_arrives(integration):
     assert len(added) == len(FIELDS)
     assert {(sensor.customer, sensor.key) for sensor in added} == {(PROFILE, key) for key in FIELDS}
 
-    coordinator.data = {PROFILE: {}, "second-profile": {}}
+    coordinator.data = {
+        PROFILE: {"timestamp": TIMESTAMP, "values": {"weight": 725}},
+        "second-profile": {"timestamp": TIMESTAMP + 60, "values": {"weight": 810}},
+    }
     callback()
     assert {sensor.customer for sensor in added[len(FIELDS) :]} == {"second-profile"}
     assert len(added) == len(FIELDS) * 2
+    weights = {sensor.customer: sensor for sensor in added if sensor.key == "weight"}
+    assert {
+        customer: (sensor.native_value, sensor.extra_state_attributes)
+        for customer, sensor in weights.items()
+    } == {
+        PROFILE: (72.5, {"measurement_time": "2026-01-02T08:01:00+00:00"}),
+        "second-profile": (81.0, {"measurement_time": "2026-01-02T08:02:00+00:00"}),
+    }
 
 
 def test_sensor_exposes_metadata_values_and_utc_timestamp(integration):
