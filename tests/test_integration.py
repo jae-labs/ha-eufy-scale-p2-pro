@@ -478,6 +478,61 @@ def test_history_groups_points_deduplicates_and_retries_failed_import(
     assert coordinator.imported_stat_points == 5
 
 
+def test_history_reimports_only_the_changed_hour_and_retries_rejected_updates(
+    integration, monkeypatch
+):
+    importer = install_recorder(monkeypatch)
+    coordinator = integration.coordinator.ScaleCoordinator(object(), Mock())
+    coordinator.last_raw_records = [
+        record(TIMESTAMP - 3600, weight=720),
+        record(weight=740),
+    ]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    assert [row["start"] for row in importer.call_args.args[2]] == [
+        HOUR - timedelta(hours=1),
+        HOUR,
+    ]
+
+    coordinator.last_raw_records.append(record(TIMESTAMP + 900, weight=760))
+    importer.side_effect = [RuntimeError("recorder offline"), None]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    assert coordinator.imported_stat_points == 2
+
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+
+    coordinator.last_raw_records = coordinator.last_raw_records[:1]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+
+    expected = [{"start": HOUR, "mean": 75.0, "min": 74.0, "max": 76.0, "state": 76.0}]
+    assert importer.call_count == 3
+    assert [args.args[2] for args in importer.call_args_list[1:]] == [expected, expected]
+    assert coordinator.imported_stat_points == 3
+
+
+def test_history_rejects_truncated_same_hour_snapshots_but_accepts_corrections(
+    integration, monkeypatch
+):
+    importer = install_recorder(monkeypatch)
+    coordinator = integration.coordinator.ScaleCoordinator(object(), Mock())
+    earlier = record(weight=740)
+    later = record(TIMESTAMP + 900, weight=760)
+    coordinator.last_raw_records = [earlier, record(weight=750), later]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+
+    for truncated in ([earlier], [later], [earlier, later]):
+        coordinator.last_raw_records = truncated
+        coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    assert importer.call_count == 1
+
+    coordinator.last_raw_records = [record(weight=780), record(weight=770), later]
+    coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
+    assert importer.call_count == 2
+    assert importer.call_args.args[2] == [
+        {"start": HOUR, "mean": 77.0, "min": 76.0, "max": 78.0, "state": 76.0}
+    ]
+
+
 def test_diagnostics_reports_counts_and_times_without_profile_data(integration):
     test_entry = entry()
     coordinator = integration.coordinator.ScaleCoordinator(
