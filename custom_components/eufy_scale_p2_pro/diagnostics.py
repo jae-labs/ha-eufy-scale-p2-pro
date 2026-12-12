@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
+from .api.measurements import parse_measurement_time
 from .coordinator import ScaleCoordinator
 
 
@@ -16,11 +17,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     coordinator: ScaleCoordinator = entry.runtime_data
     raw = coordinator.last_raw_records
-    timestamps = [
-        t
-        for r in raw
-        if isinstance(t := (r.get("update_time") or r.get("create_time")), (int, float))
-    ]
+    timestamps = [parsed[0] for record in raw if (parsed := parse_measurement_time(record)) is not None]
     return {
         "raw_record_count": len(raw),
         "oldest_time": min(timestamps) if timestamps else None,

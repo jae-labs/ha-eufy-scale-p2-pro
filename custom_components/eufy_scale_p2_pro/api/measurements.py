@@ -33,7 +33,8 @@ def is_p2_pro(record: dict[str, Any]) -> bool:
     return bool(model and MODEL_P2_PRO in str(model).upper())
 
 
-def _measurement_time(record: dict[str, Any]) -> tuple[int | float, datetime] | None:
+def parse_measurement_time(record: dict[str, Any]) -> tuple[int | float, datetime] | None:
+    """Return a usable Unix timestamp and its corresponding UTC datetime."""
     timestamp = record.get("update_time") or record.get("create_time")
     if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
         return None
@@ -49,7 +50,7 @@ def latest(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         if not is_p2_pro(record):
             continue
         customer = record.get("customer_id")
-        measurement_time = _measurement_time(record)
+        measurement_time = parse_measurement_time(record)
         values = record.get("scale_data")
         if not customer or measurement_time is None or not isinstance(values, dict) or not values:
             continue
@@ -85,7 +86,7 @@ def hourly_statistics(
             continue
         if str(record.get("customer_id") or "") != customer:
             continue
-        measurement_time = _measurement_time(record)
+        measurement_time = parse_measurement_time(record)
         values = record.get("scale_data")
         if measurement_time is None or not isinstance(values, dict):
             continue
