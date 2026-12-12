@@ -9,7 +9,7 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from custom_components.eufy_scale_p2_pro.api.measurements import hourly_statistics, latest
+from custom_components.eufy_scale_p2_pro.api.measurements import hourly_statistics, latest, value
 
 _BASE_HOUR = datetime(2026, 1, 2, 8, tzinfo=UTC)
 _BASE_TIMESTAMP = int(_BASE_HOUR.timestamp())
@@ -85,3 +85,30 @@ def test_batch_order_preserves_latest_and_hourly_statistics(readings: dict[int, 
     for records in (valid, list(reversed(valid))):
         assert latest(records) == expected_latest
         assert hourly_statistics(records, _CUSTOMER, "weight") == expected_history
+
+
+@_PILOT
+@given(
+    readings=_READINGS,
+    bad_values=st.lists(
+        st.sampled_from((float("nan"), float("inf"), float("-inf"), 10**400)),
+        min_size=1,
+        max_size=6,
+    ),
+)
+def test_unusable_values_do_not_reach_sensors_or_hourly_history(
+    readings: dict[int, int],
+    bad_values: list[int | float],
+) -> None:
+    valid = [_record(_BASE_TIMESTAMP + seconds, kg) for seconds, kg in readings.items()]
+    mixed = list(valid)
+    for offset, bad_value in enumerate(bad_values):
+        bad_reading = _record(_BASE_TIMESTAMP + offset, 0)
+        bad_reading["scale_data"] = {"weight": bad_value}
+        mixed.insert(2 * offset, bad_reading)
+
+    assert hourly_statistics(mixed, _CUSTOMER, "weight") == hourly_statistics(
+        valid, _CUSTOMER, "weight"
+    )
+    for bad_value in bad_values:
+        assert value({"weight": bad_value}, "weight") is None

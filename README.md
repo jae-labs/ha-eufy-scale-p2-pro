@@ -15,6 +15,7 @@ Standalone Home Assistant custom integration dedicated exclusively to the **eufy
 
 Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic session re-login.
 Measurements with unusable timestamps are ignored in both sensor readings and hourly history.
+Nonfinite or overflowing values are ignored without discarding other measurements.
 
 ## Stack
 
