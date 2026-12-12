@@ -112,3 +112,29 @@ def test_unusable_values_do_not_reach_sensors_or_hourly_history(
     )
     for bad_value in bad_values:
         assert value({"weight": bad_value}, "weight") is None
+
+
+@_PILOT
+@given(
+    raw_weight=st.sampled_from((1.5e308, 1.7e308, 1.79e308)),
+    samples=st.integers(min_value=12, max_value=24),
+)
+def test_hourly_mean_remains_finite_when_the_sum_overflows(
+    raw_weight: float,
+    samples: int,
+) -> None:
+    records = [
+        {**_record(_BASE_TIMESTAMP + offset, 0), "scale_data": {"weight": raw_weight}}
+        for offset in range(samples)
+    ]
+    expected_weight = round(raw_weight * 0.1, 2)
+
+    assert hourly_statistics(records, _CUSTOMER, "weight") == [
+        {
+            "start": _BASE_HOUR,
+            "mean": expected_weight,
+            "min": expected_weight,
+            "max": expected_weight,
+            "state": expected_weight,
+        },
+    ]
