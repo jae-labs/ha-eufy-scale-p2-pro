@@ -30,7 +30,7 @@ class ScaleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         )
         self.client = client
         self.last_raw_records: list[dict[str, Any]] = []
-        self._imported_latest: dict[str, float] = {}
+        self._imported_latest: dict[str, dict[str, Any]] = {}
         self.imported_stat_points: int = 0
 
     def import_entity_history(self, entity_id: str, customer: str, key: str) -> None:
@@ -40,9 +40,15 @@ class ScaleCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         rows = hourly_statistics(self.last_raw_records, customer, key)
         if not rows:
             return
-        newest = rows[-1]["start"].timestamp()
-        if self._imported_latest.get(entity_id, 0.0) >= newest:
+        newest = rows[-1]
+        previous = self._imported_latest.get(entity_id)
+        if newest["start"].timestamp() <= 0:
             return
+        if previous is not None:
+            if newest["start"] < previous["start"] or newest == previous:
+                return
+            if newest["start"] == previous["start"]:
+                rows = [newest]
 
         try:
             from homeassistant.components.recorder.models import (
