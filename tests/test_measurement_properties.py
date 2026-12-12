@@ -1,0 +1,87 @@
+"""Bounded offline properties for batches of synthetic T9149 measurements."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from custom_components.eufy_scale_p2_pro.api.measurements import hourly_statistics, latest
+
+_BASE_HOUR = datetime(2026, 1, 2, 8, tzinfo=UTC)
+_BASE_TIMESTAMP = int(_BASE_HOUR.timestamp())
+_CUSTOMER = "synthetic-profile"
+
+# Keep the pilot deterministic and cheap in ordinary local and PR test runs.
+_PILOT = settings(max_examples=60, derandomize=True, database=None)
+_READINGS = st.dictionaries(
+    keys=st.integers(min_value=0, max_value=3 * 3600 - 1),
+    values=st.integers(min_value=20, max_value=200),
+    min_size=1,
+    max_size=12,
+)
+_UNUSABLE = st.sampled_from((True, "invalid", float("nan"), float("inf"), -(10**20), 10**20))
+_BAD_INSERTIONS = st.lists(
+    st.tuples(st.integers(min_value=0, max_value=20), _UNUSABLE),
+    min_size=1,
+    max_size=6,
+)
+
+
+def _record(timestamp: object, weight_kg: int) -> dict[str, Any]:
+    return {
+        "customer_id": _CUSTOMER,
+        "product_code": "T9149",
+        "update_time": timestamp,
+        "scale_data": {"weight": weight_kg * 10},
+    }
+
+
+@_PILOT
+@given(readings=_READINGS, bad_insertions=_BAD_INSERTIONS)
+def test_unusable_timestamps_do_not_change_valid_batch(
+    readings: dict[int, int],
+    bad_insertions: list[tuple[int, bool | str | float]],
+) -> None:
+    valid = [_record(_BASE_TIMESTAMP + seconds, kg) for seconds, kg in readings.items()]
+    mixed = list(valid)
+    for position, timestamp in bad_insertions:
+        mixed.insert(position % (len(mixed) + 1), _record(timestamp, 201))
+
+    assert latest(mixed) == latest(valid)
+    assert hourly_statistics(mixed, _CUSTOMER, "weight") == hourly_statistics(
+        valid, _CUSTOMER, "weight"
+    )
+
+
+@_PILOT
+@given(readings=_READINGS)
+def test_batch_order_preserves_latest_and_hourly_statistics(readings: dict[int, int]) -> None:
+    newest = max(readings)
+    expected_latest = {
+        _CUSTOMER: {
+            "timestamp": _BASE_TIMESTAMP + newest,
+            "values": {"weight": readings[newest] * 10},
+        },
+    }
+    by_hour: dict[int, list[int]] = defaultdict(list)
+    for seconds in sorted(readings):
+        by_hour[seconds // 3600].append(readings[seconds])
+    expected_history = [
+        {
+            "start": _BASE_HOUR + timedelta(hours=hour),
+            "mean": round(sum(weights) / len(weights), 2),
+            "min": min(weights),
+            "max": max(weights),
+            "state": weights[-1],
+        }
+        for hour, weights in by_hour.items()
+    ]
+
+    valid = [_record(_BASE_TIMESTAMP + seconds, kg) for seconds, kg in readings.items()]
+    for records in (valid, list(reversed(valid))):
+        assert latest(records) == expected_latest
+        assert hourly_statistics(records, _CUSTOMER, "weight") == expected_history
