@@ -471,12 +471,18 @@ def test_history_groups_points_deduplicates_and_retries_failed_import(
 
     coordinator.last_raw_records.append(record(TIMESTAMP + 3600, weight=730, body_fat=19))
     coordinator.import_entity_history("sensor.weight", PROFILE, "weight")
-    assert [row["start"] for row in importer.call_args.args[2]] == [HOUR, HOUR + timedelta(hours=1)]
+    assert importer.call_args.args[2] == [
+        {"start": HOUR + timedelta(hours=1), "mean": 73.0, "min": 73.0, "max": 73.0, "state": 73.0}
+    ]
     coordinator.import_entity_history("sensor.body_fat", PROFILE, "body_fat")
     metadata = importer.call_args.args[1]
     assert metadata["unit_of_measurement"] == "%"
     assert metadata["unit_class"] is None
-    assert coordinator.imported_stat_points == 5
+    assert importer.call_args.args[2] == [
+        {"start": HOUR, "mean": 19.0, "min": 18.0, "max": 20.0, "state": 18.0},
+        {"start": HOUR + timedelta(hours=1), "mean": 19.0, "min": 19.0, "max": 19.0, "state": 19.0},
+    ]
+    assert coordinator.imported_stat_points == 4
 
 
 def test_history_reimports_only_the_changed_hour_and_retries_rejected_updates(
