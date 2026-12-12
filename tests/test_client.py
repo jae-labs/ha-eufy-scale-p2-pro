@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -47,6 +46,7 @@ class _FakeSession:
         self._get = list(get_responses)
         self.post_calls = 0
         self.get_calls = 0
+        self.measurement_headers: list[dict[str, str]] = []
 
     def post(self, *args: Any, **kwargs: Any) -> _FakeResponse:
         self.post_calls += 1
@@ -54,6 +54,7 @@ class _FakeSession:
 
     def get(self, *args: Any, **kwargs: Any) -> _FakeResponse:
         self.get_calls += 1
+        self.measurement_headers.append(dict(kwargs["headers"]))
         return self._get.pop(0)
 
 
@@ -64,7 +65,8 @@ def _login_ok(token: str = "tok1", expires_in: int = 2592000) -> _FakeResponse:
     )
 
 
-def test_relogins_proactively_before_expiry() -> None:
+def test_relogins_proactively_before_expiry(monkeypatch) -> None:
+    monkeypatch.setattr(client_module, "time", SimpleNamespace(monotonic=lambda: 400.0))
     session = _FakeSession(
         post_responses=[_login_ok("tok1", 2592000), _login_ok("tok2", 2592000)],
         get_responses=[
@@ -78,10 +80,13 @@ def test_relogins_proactively_before_expiry() -> None:
     assert session.post_calls == 1
     assert client.token == "tok1"
 
-    client.expires_at = time.monotonic() + 100
+    client.expires_at = 400 + client_module.REFRESH_BUFFER
     asyncio.run(client.measurements())
     assert session.post_calls == 2
     assert client.token == "tok2"
+    assert [(h["Uid"], h["Token"]) for h in session.measurement_headers] == [
+        ("u1", "tok1"), ("u1", "tok2"),
+    ]
 
 
 def test_relogins_on_http_401() -> None:
@@ -99,6 +104,9 @@ def test_relogins_on_http_401() -> None:
     assert session.post_calls == 2
     assert session.get_calls == 2
     assert client.token == "tok2"
+    assert [(h["Uid"], h["Token"]) for h in session.measurement_headers] == [
+        ("u1", "tok1"), ("u1", "tok2"),
+    ]
 
 
 def test_relogins_on_non_ok_res_code() -> None:
@@ -116,6 +124,9 @@ def test_relogins_on_non_ok_res_code() -> None:
     assert session.post_calls == 2
     assert session.get_calls == 2
     assert client.token == "tok2"
+    assert [(h["Uid"], h["Token"]) for h in session.measurement_headers] == [
+        ("u1", "tok1"), ("u1", "tok2"),
+    ]
 
 
 def test_raises_auth_error_when_credentials_rejected() -> None:
