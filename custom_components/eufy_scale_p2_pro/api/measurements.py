@@ -51,7 +51,7 @@ def latest(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         customer = record.get("customer_id")
         measurement_time = _measurement_time(record)
         values = record.get("scale_data")
-        if not customer or measurement_time is None or not isinstance(values, dict):
+        if not customer or measurement_time is None or not isinstance(values, dict) or not values:
             continue
         timestamp, _ = measurement_time
         customer_id = str(customer)

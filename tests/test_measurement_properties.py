@@ -138,3 +138,47 @@ def test_hourly_mean_remains_finite_when_the_sum_overflows(
             "state": expected_weight,
         },
     ]
+
+
+@_PROPERTY_SETTINGS
+@given(
+    readings=_READINGS,
+    other_readings=_READINGS,
+    newest_weight=st.integers(min_value=20, max_value=200),
+    gap=st.integers(min_value=1, max_value=600),
+)
+def test_empty_payloads_cannot_hide_newer_partial_measurements(
+    readings: dict[int, int],
+    other_readings: dict[int, int],
+    newest_weight: int,
+    gap: int,
+) -> None:
+    other_customer = "synthetic-other-profile"
+    older = [
+        {**_record(_BASE_TIMESTAMP + offset, kg), "scale_data": {"weight": kg * 10, "body_fat": 18}}
+        for offset, kg in readings.items()
+    ]
+    other = [
+        {**_record(_BASE_TIMESTAMP + offset, kg), "customer_id": other_customer}
+        for offset, kg in other_readings.items()
+    ]
+    newest_time = _BASE_TIMESTAMP + max(readings) + gap
+    newest = _record(newest_time, newest_weight)
+    blanks = [
+        {
+            **_record(max(newest_time, _BASE_TIMESTAMP + max(other_readings)) + gap, 0),
+            "customer_id": customer,
+            "scale_data": {},
+        }
+        for customer in (_CUSTOMER, other_customer, "synthetic-unmeasured-profile")
+    ]
+    expected = {
+        _CUSTOMER: {"timestamp": newest_time, "values": {"weight": newest_weight * 10}},
+        other_customer: {
+            "timestamp": _BASE_TIMESTAMP + max(other_readings),
+            "values": {"weight": other_readings[max(other_readings)] * 10},
+        },
+    }
+
+    assert latest([*older, *other, newest]) == expected
+    assert latest([blanks[0], *older, *other, newest, *blanks[1:]]) == expected
