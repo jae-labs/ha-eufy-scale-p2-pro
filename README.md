@@ -14,6 +14,7 @@
 Standalone Home Assistant custom integration dedicated exclusively to the **eufy Smart Scale P2 Pro (`T9149`)**.
 
 Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic session re-login.
+Measurements with unusable timestamps are ignored in both sensor readings and hourly history.
 
 ## Stack
 

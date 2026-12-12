@@ -31,16 +31,27 @@ def is_p2_pro(record: dict[str, Any]) -> bool:
     return bool(model and MODEL_P2_PRO in str(model).upper())
 
 
+def _measurement_time(record: dict[str, Any]) -> tuple[int | float, datetime] | None:
+    timestamp = record.get("update_time") or record.get("create_time")
+    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+        return None
+    try:
+        return timestamp, datetime.fromtimestamp(timestamp, UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 def latest(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
     for record in records:
         if not is_p2_pro(record):
             continue
         customer = record.get("customer_id")
-        timestamp = record.get("update_time") or record.get("create_time")
+        measurement_time = _measurement_time(record)
         values = record.get("scale_data")
-        if not customer or not isinstance(timestamp, (int, float)) or not isinstance(values, dict):
+        if not customer or measurement_time is None or not isinstance(values, dict):
             continue
+        timestamp, _ = measurement_time
         customer_id = str(customer)
         if customer_id in result and result[customer_id]["timestamp"] >= timestamp:
             continue
@@ -66,14 +77,14 @@ def hourly_statistics(
             continue
         if str(record.get("customer_id") or "") != customer:
             continue
-        timestamp = record.get("update_time") or record.get("create_time")
+        measurement_time = _measurement_time(record)
         values = record.get("scale_data")
-        if not isinstance(timestamp, (int, float)) or not isinstance(values, dict):
+        if measurement_time is None or not isinstance(values, dict):
             continue
         val = value(values, key)
         if val is None:
             continue
-        dt = datetime.fromtimestamp(timestamp, UTC)
+        timestamp, dt = measurement_time
         hour_start = dt.replace(minute=0, second=0, microsecond=0)
         buckets[hour_start].append((float(timestamp), val))
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
+
 from custom_components.eufy_scale_p2_pro.api.measurements import (
     hourly_statistics,
     is_p2_pro,
@@ -95,6 +97,34 @@ def test_hourly_statistics_ignores_invalid_data_and_unsupported_models() -> None
     ]
 
     assert hourly_statistics(records, "a", "weight") == [
+        {
+            "start": datetime(2026, 1, 2, 8, tzinfo=UTC),
+            "mean": 74.0,
+            "min": 74.0,
+            "max": 74.0,
+            "state": 74.0,
+        },
+    ]
+
+
+@pytest.mark.parametrize("bad_timestamp", [True, float("nan"), float("inf"), 10**20])
+def test_bad_timestamp_cannot_hide_valid_measurements(
+    bad_timestamp: bool | float | int,
+) -> None:
+    timestamp = datetime(2026, 1, 2, 8, 1, tzinfo=UTC).timestamp()
+    valid = {
+        "customer_id": "test-profile",
+        "model": "T9149",
+        "create_time": timestamp,
+        "scale_data": {"weight": 740},
+    }
+    invalid = {**valid, "update_time": bad_timestamp, "scale_data": {"weight": 900}}
+    records = [invalid, valid]
+
+    assert latest(records) == {
+        "test-profile": {"timestamp": timestamp, "values": {"weight": 740}},
+    }
+    assert hourly_statistics(records, "test-profile", "weight") == [
         {
             "start": datetime(2026, 1, 2, 8, tzinfo=UTC),
             "mean": 74.0,
