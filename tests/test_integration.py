@@ -668,6 +668,29 @@ def test_sensor_exposes_metadata_values_and_utc_timestamp(integration):
     assert bmi.native_value is None
 
 
+def test_sensor_only_timestamps_a_usable_reading_for_its_own_field(integration):
+    coordinator = integration.coordinator.ScaleCoordinator(
+        object(), SimpleNamespace(customer_names={})
+    )
+    weight = integration.sensor.ScaleSensor(coordinator, entry(), PROFILE, "weight")
+    body_fat = integration.sensor.ScaleSensor(coordinator, entry(), PROFILE, "body_fat")
+    cases = [
+        ({"weight": 725, "body_fat": 18.4}, 18.4),
+        ({"weight": 726}, None),
+        ({"weight": 727, "body_fat": True}, None),
+        ({"weight": 728, "body_fat": 0.001}, 0.0),
+        ({"weight": 729, "body_fat": 0}, None),
+        ({"weight": 730, "body_fat": 18.1}, 18.1),
+    ]
+    for index, (values, expected) in enumerate(cases):
+        timestamp = TIMESTAMP + index
+        coordinator.data = {PROFILE: {"timestamp": timestamp, "values": values}}
+        attributes = {"measurement_time": datetime.fromtimestamp(timestamp, UTC).isoformat()}
+        assert weight.extra_state_attributes == attributes
+        assert body_fat.native_value == expected
+        assert body_fat.extra_state_attributes == (attributes if expected is not None else {})
+
+
 def test_sensor_imports_history_when_identified_and_preserves_coordinator_lifecycle(integration):
     coordinator = integration.coordinator.ScaleCoordinator(
         object(), SimpleNamespace(customer_names={})
