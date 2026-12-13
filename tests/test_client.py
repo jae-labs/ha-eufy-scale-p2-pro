@@ -94,13 +94,13 @@ def test_relogins_on_http_401() -> None:
         post_responses=[_login_ok("tok1"), _login_ok("tok2")],
         get_responses=[
             _FakeResponse(401, {}),
-            _FakeResponse(200, {"res_code": 1, "data": [{"product_code": "T9149"}]}),
+            _FakeResponse(200, {"res_code": 1, "data": [{"product_code": "T9149", "profile_id": "fixture-a", "weight": 71.2}]}),
         ],
     )
     client = Client(session, "a@example.com", "secret", "ie")  # type: ignore[arg-type]
 
     records = asyncio.run(client.measurements())
-    assert len(records) == 1
+    assert records == [{"product_code": "T9149", "profile_id": "fixture-a", "weight": 71.2}]
     assert session.post_calls == 2
     assert session.get_calls == 2
     assert client.token == "tok2"
@@ -114,13 +114,13 @@ def test_relogins_on_non_ok_res_code() -> None:
         post_responses=[_login_ok("tok1"), _login_ok("tok2")],
         get_responses=[
             _FakeResponse(200, {"res_code": 26006, "message": "token expired"}),
-            _FakeResponse(200, {"res_code": 1, "data": [{"product_code": "T9149"}]}),
+            _FakeResponse(200, {"res_code": 1, "data": [{"product_code": "T9149", "profile_id": "fixture-b", "weight": 64.5}]}),
         ],
     )
     client = Client(session, "a@example.com", "secret", "ie")  # type: ignore[arg-type]
 
     records = asyncio.run(client.measurements())
-    assert len(records) == 1
+    assert records == [{"product_code": "T9149", "profile_id": "fixture-b", "weight": 64.5}]
     assert session.post_calls == 2
     assert session.get_calls == 2
     assert client.token == "tok2"
