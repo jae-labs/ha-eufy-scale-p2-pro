@@ -40,33 +40,6 @@ Home Assistant compatibility is declared in [`hacs.json`](hacs.json).
 2. Install **Eufy Smart Scale P2 Pro** and restart Home Assistant.
 3. Go to **Settings → Devices & Services → Add Integration → Eufy Smart Scale P2 Pro** and sign in with your EufyLife account and country code.
 
-### Local Development
-
-Python requirements are in [`pyproject.toml`](pyproject.toml) and the development version is in
-[`.python-version`](.python-version). Use [`uv`](https://docs.astral.sh/uv/) with [`uv.lock`](uv.lock).
-
-1. Run the test suite.
-
-   ```bash
-   uv run --locked --no-build pytest -v
-   ```
-
-2. Run the linter.
-
-   ```bash
-   uv run --locked --no-build ruff check .
-   ```
-
-Run the offline measurement properties with `uv run --locked --no-build pytest tests/test_measurement_properties.py`. They also run with the full suite.
-
-Common commands:
-
-| Command | Purpose |
-| --- | --- |
-| `uv run --locked --no-build pytest -v` | Run unit tests |
-| `uv run --locked --no-build ruff check .` | Run Ruff lint checks |
-| `python3 -m py_compile custom_components/eufy_scale_p2_pro/*.py custom_components/eufy_scale_p2_pro/api/*.py` | Verify syntax |
-
 ## Project Structure
 
 ```text
