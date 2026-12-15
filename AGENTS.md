@@ -85,7 +85,7 @@ Apply these defaults to new code and tests while preserving platform- or API-req
 
 - Scope strictly to `T9149`; ignore all other devices.
 - Re-authenticate automatically before token expiry and on session rejection so users do not have to log in every 30 days.
-- Keep zero external pip dependencies beyond Home Assistant's bundled `aiohttp`. Commit `uv.lock` whenever development dependencies change.
+- Keep zero external pip dependencies beyond Home Assistant's bundled `aiohttp`.
 
 ## Testing
 
