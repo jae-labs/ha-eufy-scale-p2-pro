@@ -17,10 +17,9 @@ Polls EufyLife cloud measurements directly (`api.eufylife.com`) with automatic s
 
 ## Stack
 
-- Python, Home Assistant
-- `aiohttp`
-- EufyLife Cloud HTTPS API (`api.eufylife.com`)
-- Pytest and Ruff
+- **Platform:** Python, Home Assistant
+- **Libraries:** `aiohttp`
+- **Protocol & API:** EufyLife Cloud HTTPS API (`api.eufylife.com`)
 
 ## Entities
 
